@@ -1,0 +1,189 @@
+// CodePilot data model (v2). SQLite keeps the project runnable with zero external services.
+// NOTE: SQLite stores every String as TEXT, so `@db.Text` from the spec is not needed (and not supported) here.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Skill {
+  id           String   @id @default(cuid())
+  name         String   @unique // "code-review"
+  displayName  String // "Code Reviewer"
+  description  String
+  icon         String // lucide icon name, e.g. "search-code"
+  category     String // "analysis" | "generation" | "refactor" | "docs" | "debug" | "custom"
+  enabled      Boolean  @default(true)
+  autoInvoke   Boolean  @default(false)
+  systemPrompt String // the markdown body of SKILL.md
+  triggers     Json     @default("[]")
+  builtin      Boolean  @default(false)
+  version      String   @default("1.0.0")
+  author       String   @default("user")
+  source       String   @default("custom") // builtin | custom | upload
+  tags         Json     @default("[]")
+  zipPath      String? // original ZIP on disk (upload source)
+  files        Json     @default("[]") // [{ path, size, type }]
+  skillMdRaw   String   @default("") // raw SKILL.md (frontmatter + body)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Conversation {
+  id            String      @id @default(cuid())
+  title         String      @default("New chat")
+  model         String
+  pinned        Boolean     @default(false)
+  summarized    Boolean     @default(false)
+  summaryText   String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  messages      Message[]
+  files         ChatFile[]
+  artifacts     Artifact[]
+  agentRuns     AgentRun[]
+  workspaceFiles WorkspaceFile[]
+  project       Project?
+
+  @@index([updatedAt])
+  @@index([pinned])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // "user" | "assistant" | "system" | "tool"
+  content        String
+  skills         Json         @default("[]") // skill names that were active for this turn
+  model          String?
+  inputTokens    Int?
+  outputTokens   Int?
+  toolCalls      Json         @default("[]")
+  edited         Boolean      @default(false)
+  hidden         Boolean      @default(false) // folded into the conversation summary
+  createdAt      DateTime     @default(now())
+  files          ChatFile[]
+  // Phase 2: the reply was produced by the agent loop (tool calls, steps, trace).
+  isAgent        Boolean      @default(false)
+  agentRun       AgentRun?
+
+  @@index([conversationId, createdAt])
+}
+
+// One agent run per assistant message: every tool step, token usage and the message trace.
+model AgentRun {
+  id             String      @id @default(cuid())
+  messageId      String      @unique
+  message        Message     @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  status         String // "running" | "done" | "error" | "aborted"
+  steps          Json        @default("[]") // [{ id, index, type, tool, args, result, duration, error }]
+  trace          Json        @default("[]") // messages sent to the model (reasoning trace)
+  model          String
+  maxSteps       Int         @default(10)
+  tokensUsed     Int         @default(0)
+  stopped        String? // "max_steps" | "token_budget" | "timeout"
+  error          String?
+  startedAt      DateTime    @default(now())
+  finishedAt     DateTime?
+
+  @@index([conversationId, startedAt])
+}
+
+// Virtual file system of the website builder, scoped to a conversation.
+model WorkspaceFile {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  path           String // "index.html", "styles.css", "src/app.js"
+  content        String
+  language       String // "html", "css", "js", "ts", "tsx", "json", "markdown", "text"
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([conversationId, path])
+  @@index([conversationId])
+}
+
+model Project {
+  id             String       @id @default(cuid())
+  conversationId String       @unique
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  template       String // "static" | "react" | "next" | "vanilla" | "landing-page"
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model ChatFile {
+  id             String        @id @default(cuid())
+  conversationId String? // null until the message is sent (upload lives in the pending bucket)
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  messageId      String? // null if not attached to a message yet
+  message        Message?      @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  filename       String
+  size           Int
+  mimeType       String
+  kind           String // code | image | audio | pdf | zip | text | video
+  path           String // relative to data/
+  content        String? // text/code/pdf extracts, capped at 100KB
+  previewUrl     String? // /api/files/<id>
+  extractedFiles Json          @default("[]") // for zip uploads
+  meta           Json? // { pages, truncated, contentFiles, ... } kind-specific metadata
+  createdAt      DateTime      @default(now())
+
+  @@index([conversationId])
+  @@index([messageId])
+}
+
+model Artifact {
+  id             String             @id @default(cuid())
+  conversationId String
+  name           String // "index.html", "app.tsx"
+  path           String // virtual path: "/src/index.ts"
+  content        String // text content; empty for binary files
+  binary         Json? // { path, mimeType, size } for a PNG/JPG/MP4 file; `path` is relative to data/ and the bytes live on disk, never in `content`
+  language       String // "typescript", "html", "python"
+  kind           String // code | html | markdown | json | css | image | video | other
+  source         String // llm | user | skill
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  versions       ArtifactVersion[]
+  conversation   Conversation       @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, path])
+  @@index([conversationId])
+}
+
+model ArtifactVersion {
+  id         String   @id @default(cuid())
+  artifactId String
+  content    String
+  binary     Json? // { path, mimeType, size } when the archived version was a binary file
+  createdAt  DateTime @default(now())
+  artifact   Artifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+
+  @@index([artifactId])
+}
+
+model Setting {
+  key   String @id // "defaultModel", "autoInvoke", ...
+  value Json
+}
+
+// Phase 2: nested settings document, one row per top-level section
+// ("appearance", "capabilities", "notifications", "privacy", "modelDefaults", "agent").
+// Server-scoped sections are authoritative here; UI-only sections are mirrored from localStorage.
+model UserSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+}

@@ -1,0 +1,399 @@
+@import "tailwindcss";
+
+/* Dark mode is class-based (next-themes toggles `.dark` on <html>). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------------------
+   Design tokens. Warm neutrals, one terracotta accent, no gradients.
+   --------------------------------------------------------------------------- */
+:root {
+  --bg: #faf9f7;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #f5f4f1;
+  --text: #1f1e1c;
+  --text-muted: #6b6864;
+  --border: #e5e2dc;
+  --accent: #c15f3c;
+  --accent-hover: #a84e2f;
+  --accent-soft: #f6e9e3;
+  --success: #4a7c59;
+  --warning: #b8860b;
+  --danger: #b33a3a;
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-modal: 0 8px 24px rgba(31, 30, 28, 0.08);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Appearance settings (SettingsApplier overrides these on <html>). */
+  --chat-font-size: 15px;
+  --code-font: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+  --sidebar-width: 260px;
+  --chat-max-width: 768px;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #1f1e1c;
+  --code-font: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+  --bg-elevated: #2a2826;
+  --bg-subtle: #262422;
+  --text: #faf9f7;
+  --text-muted: #a8a5a0;
+  --border: #3a3733;
+  /* Slightly lifted terracotta so accent text keeps AA contrast on dark surfaces. */
+  --accent: #d97757;
+  --accent-hover: #e08a6d;
+  --accent-soft: #3a2a22;
+  --success: #7fae8d;
+  --warning: #d4a72c;
+  --danger: #e07a7a;
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow-modal: 0 8px 24px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-canvas: var(--bg);
+  --color-surface: var(--bg-elevated);
+  --color-surface-subtle: var(--bg-subtle);
+  --color-ink: var(--text);
+  --color-ink-muted: var(--text-muted);
+  --color-line: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), "Iowan Old Style", Georgia, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --radius-button: 8px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
+
+  --shadow-soft: var(--shadow-soft);
+  --shadow-modal: var(--shadow-modal);
+
+  --ease-standard: var(--ease-standard);
+}
+
+/* ---------------------------------------------------------------------------
+   Base
+   --------------------------------------------------------------------------- */
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  transition:
+    background-color 250ms var(--ease-standard),
+    color 250ms var(--ease-standard);
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+/* Subtle scrollbars that follow the palette. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@layer base {
+button,
+[role="button"] {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+}
+
+/* Streaming caret. */
+.streaming-cursor::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.18em;
+  background: var(--accent);
+  animation: caret-blink 1s steps(2, start) infinite;
+}
+
+@keyframes caret-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fade-up {
+  animation: fade-up 150ms var(--ease-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Markdown output inside assistant messages
+   --------------------------------------------------------------------------- */
+.markdown-body {
+  font-size: var(--chat-font-size, 15px);
+  line-height: 1.7;
+  word-wrap: break-word;
+}
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+.markdown-body > :last-child {
+  margin-bottom: 0;
+}
+.markdown-body p {
+  margin: 0 0 0.9em;
+}
+.markdown-body h1,
+.markdown-body h2 {
+  font-family: var(--font-instrument-serif), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  margin: 1.6em 0 0.6em;
+}
+.markdown-body h1 {
+  font-size: 1.6rem;
+}
+.markdown-body h2 {
+  font-size: 1.35rem;
+}
+.markdown-body h3,
+.markdown-body h4 {
+  font-weight: 600;
+  font-size: 1.02rem;
+  letter-spacing: -0.01em;
+  margin: 1.4em 0 0.5em;
+}
+.markdown-body h5,
+.markdown-body h6 {
+  font-weight: 600;
+  font-size: 0.95rem;
+  margin: 1.2em 0 0.4em;
+}
+.markdown-body ul,
+.markdown-body ol {
+  margin: 0 0 0.9em;
+  padding-left: 1.5em;
+}
+.markdown-body ul {
+  list-style: disc;
+}
+.markdown-body ol {
+  list-style: decimal;
+}
+.markdown-body li {
+  margin: 0.25em 0;
+}
+.markdown-body li > ul,
+.markdown-body li > ol {
+  margin: 0.25em 0 0.25em;
+}
+.markdown-body li::marker {
+  color: var(--text-muted);
+}
+.markdown-body blockquote {
+  margin: 0 0 0.9em;
+  padding: 0.1em 0 0.1em 1em;
+  border-left: 2px solid var(--border);
+  color: var(--text-muted);
+}
+.markdown-body a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  text-underline-offset: 3px;
+}
+.markdown-body a:hover {
+  color: var(--accent-hover);
+  text-decoration-color: currentColor;
+}
+.markdown-body strong {
+  font-weight: 600;
+}
+.markdown-body hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 1.6em 0;
+}
+.markdown-body code:not(pre code) {
+  font-family: var(--code-font);
+  font-size: 0.86em;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+}
+.markdown-body pre {
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  font-family: var(--code-font);
+  font-size: 13px;
+  line-height: 1.6;
+  background: var(--bg-subtle) !important;
+}
+.markdown-body pre code {
+  display: block;
+  background: transparent !important;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+}
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 1em;
+  font-size: 0.94em;
+}
+.markdown-body th,
+.markdown-body td {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.markdown-body th {
+  background: var(--bg-subtle);
+  font-weight: 600;
+}
+.markdown-body img {
+  max-width: 100%;
+  border-radius: var(--radius-button);
+}
+
+/* Shiki dual themes: tokens carry both colors, the theme picks one. */
+.dark .markdown-body .shiki,
+.dark .markdown-body .shiki span {
+  color: var(--shiki-dark) !important;
+}
+.dark .markdown-body .shiki {
+  background-color: var(--bg-subtle) !important;
+}
+
+/* cmdk */
+.cmdk-root {
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+.cmdk-item[data-selected="true"] {
+  background: var(--bg-subtle);
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------------------
+   Appearance settings: density, reduced motion, sliders
+   --------------------------------------------------------------------------- */
+[data-density="compact"] .settings-row {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+[data-density="compact"] .message-list {
+  gap: 1rem;
+}
+[data-density="compact"] .panel-body {
+  padding: 0.5rem;
+}
+[data-reduce-motion="true"] *,
+[data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+.slider-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  margin: 0;
+}
+.slider-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  width: 16px;
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  border: 2px solid var(--accent);
+  box-shadow: var(--shadow-soft);
+  cursor: pointer;
+  transition: transform 150ms var(--ease-standard);
+}
+.slider-range::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+.slider-range::-moz-range-thumb {
+  height: 14px;
+  width: 14px;
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  border: 2px solid var(--accent);
+  box-shadow: var(--shadow-soft);
+  cursor: pointer;
+}
+.slider-range:focus-visible {
+  outline: none;
+}
+.slider-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* Agent step cards */
+@keyframes agent-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
